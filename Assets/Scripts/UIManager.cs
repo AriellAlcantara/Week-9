@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -7,6 +6,7 @@ using TMPro;
 public class UIManager : MonoBehaviour
 {
     private ApiManager api;
+
     [Header("References")]
     public Transform contentParent;
     public GameObject itemPrefab;
@@ -17,17 +17,16 @@ public class UIManager : MonoBehaviour
     public TMP_InputField dataInput;
     public TMP_Text statusText;
 
-    private List<ItemUI> itemList = new List<ItemUI>();
     private bool editing = false;
-    private int editingId = -1;
     private ItemUI editingUI = null;
 
     void Start()
     {
+        api = Object.FindFirstObjectByType<ApiManager>();
+
         refreshButton.onClick.AddListener(() => StartCoroutine(LoadAll()));
         addButton.onClick.AddListener(ClearInputs);
         sendButton.onClick.AddListener(Send);
-        api = Object.FindFirstObjectByType<ApiManager>();
 
         StartCoroutine(LoadAll());
     }
@@ -37,7 +36,6 @@ public class UIManager : MonoBehaviour
         nameInput.text = "";
         dataInput.text = "";
         editing = false;
-        editingId = -1;
         editingUI = null;
         statusText.text = "Ready to add new item.";
     }
@@ -53,47 +51,63 @@ public class UIManager : MonoBehaviour
             foreach (var item in items)
             {
                 var go = Instantiate(itemPrefab, contentParent);
+                go.transform.localScale = Vector3.one;
+                go.transform.localPosition = Vector3.zero;
+
+                var rect = go.GetComponent<RectTransform>();
+                rect.anchorMin = new Vector2(0, 1);
+                rect.anchorMax = new Vector2(1, 1);
+                rect.pivot = new Vector2(0.5f, 1);
+                rect.anchoredPosition = Vector2.zero;
+                rect.sizeDelta = new Vector2(0, 100);
+
                 var ui = go.GetComponent<ItemUI>();
                 ui.Initialize(item, this);
             }
+
             statusText.text = "Loaded " + items.Length + " items.";
         }));
     }
-    public void BeginEdit(DataItem item, ItemUI ui)
+
+    public void BeginEdit(ItemUI ui)
     {
         editing = true;
-        editingId = int.TryParse(item.id, out int parsedId) ? parsedId : -1;
         editingUI = ui;
 
-        nameInput.text = item.name;
-        dataInput.text = item.data;
-        statusText.text = $"Editing item {item.id}";
+        nameInput.text = ui.nameText.text;
+        dataInput.text = ui.dataText.text;
+        statusText.text = $"Editing item (local only)";
     }
 
     private void Send()
     {
-        if (editing)
-            StartCoroutine(api.PutItem(editingUI.GetId(), nameInput.text, dataInput.text, () =>
-            {
-                statusText.text = "Updated!";
-                StartCoroutine(LoadAll());
-            }));
+        if (editing && editingUI != null)
+        {
+            // LOCAL EDIT: update UI immediately
+            editingUI.nameText.text = nameInput.text;
+            editingUI.dataText.text = dataInput.text;
+            statusText.text = "Item updated (local only)";
+            editing = false;
+            editingUI = null;
+            ClearInputs();
+        }
         else
+        {
+            // POST to API
             StartCoroutine(api.PostItem(nameInput.text, dataInput.text, item =>
             {
-                var go = Instantiate(itemPrefab, contentParent);
-                go.GetComponent<ItemUI>().Initialize(item, this);
-                //                statusText.text = "Added new item!";
+                // refresh list to show server-added item
+                StartCoroutine(LoadAll());
+                statusText.text = "Added new item!";
+                ClearInputs();
             }));
+        }
     }
 
-    public void RequestDelete(string id, ItemUI ui)
+    public void RequestDelete(ItemUI ui)
     {
-        StartCoroutine(api.DeleteItem(id, () =>
-        {
-            Destroy(ui.gameObject);
-            statusText.text = "Deleted item " + id;
-        }));
+        // LOCAL DELETE: remove item from UI immediately
+        Destroy(ui.gameObject);
+        statusText.text = "Deleted item (local only)";
     }
-
 }

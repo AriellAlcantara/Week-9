@@ -1,12 +1,11 @@
 using System.Collections;
-using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
-using System.Text;
 
 public class ApiManager : MonoBehaviour
 {
-    private const string BASE_URL = "https://api.restful-api.dev/objects"; 
+    private const string BASE_URL = "https://api.restful-api.dev/objects";
 
     public IEnumerator GetAll(System.Action<DataItem[]> onSuccess)
     {
@@ -25,7 +24,12 @@ public class ApiManager : MonoBehaviour
 
     public IEnumerator PostItem(string name, string data, System.Action<DataItem> onSuccess)
     {
-        string body = $"{{\"name\":\"{name}\",\"data\":{{\"info\":\"{data}\"}}}}";
+        var payload = new
+        {
+            name = name,
+            data = new { info = data }
+        };
+        string body = JsonUtility.ToJson(payload);
         byte[] bytes = Encoding.UTF8.GetBytes(body);
 
         using (UnityWebRequest req = new UnityWebRequest(BASE_URL, "POST"))
@@ -57,7 +61,12 @@ public class ApiManager : MonoBehaviour
 
     public IEnumerator PutItem(string id, string name, string data, System.Action onSuccess)
     {
-        string body = $"{{\"name\":\"{name}\",\"data\":{{\"info\":\"{data}\"}}}}";
+        var payload = new
+        {
+            name = name,
+            data = new { info = data }
+        };
+        string body = JsonUtility.ToJson(payload);
         byte[] bytes = Encoding.UTF8.GetBytes(body);
 
         using (UnityWebRequest req = new UnityWebRequest(BASE_URL + "/" + id, "PUT"))
@@ -74,5 +83,8 @@ public class ApiManager : MonoBehaviour
     }
 
     [System.Serializable]
-    private class Wrapper { public DataItem[] items; }
+    private class Wrapper
+    {
+        public DataItem[] items;
+    }
 }

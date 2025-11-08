@@ -1,7 +1,15 @@
-[System.Serializable]
+using System;
+
+[Serializable]
 public class DataItem
 {
     public string id;
     public string name;
-    public string data;
+    public Data data;
+}
+
+[Serializable]
+public class Data
+{
+    public string info;
 }
